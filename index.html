@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tour Greenera Southmark</title>
+<meta name="description" content="Tham quan Greenera Southmark — 486 Ngọc Hồi, Hà Nội">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.min.css">
+<link rel="stylesheet" href="vendor/psv/core.css">
+<link rel="stylesheet" href="vendor/psv/markers.css">
+<link rel="stylesheet" href="style.css?v=17">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "@photo-sphere-viewer/core": "./vendor/psv/core.module.js",
+  "@photo-sphere-viewer/markers-plugin": "./vendor/psv/markers.module.js",
+  "@photo-sphere-viewer/equirectangular-tiles-adapter": "./vendor/psv/tiles.module.js"
+} }
+</script>
+</head>
+<body>
+
+<!-- Màn chào -->
+<section id="chao" class="chao">
+  <div class="chao-nen" style="background-image:url(anh/toan-canh-ho.jpg)"></div>
+  <div class="chao-noi">
+    <div class="logo lon"><span class="logo-1">GREENERA</span><span class="logo-2">SOUTHMARK</span></div>
+    <p class="chao-tag">Sống giá trị từng khoảnh khắc</p>
+    <p class="chao-dc">486 Ngọc Hồi · Hà Nội</p>
+    <button id="batDau" class="nut-vang">BẮT ĐẦU THAM QUAN</button>
+    <p class="mien-tru">Trang giới thiệu tham khảo, không phải trang chính thức của chủ đầu tư.<br>Hình ảnh và số liệu theo tài liệu chủ đầu tư, có thể thay đổi.</p>
+  </div>
+</section>
+
+<!-- Khung xem cảnh -->
+<main id="khung" class="khung" aria-label="Khung xem cảnh">
+  <div id="lop" class="lop">
+    <img id="anhCanh" alt="" draggable="false">
+    <div id="diem" class="diem"></div>
+  </div>
+</main>
+<div id="khung360" class="khung360" aria-label="Khung xem 360 độ"></div>
+
+<header class="dau">
+  <a class="logo" href="#bird-view" aria-label="Greenera Southmark"><span class="logo-1">GREENERA</span><span class="logo-2">SOUTHMARK</span></a>
+  <nav id="menu" class="menu">
+    <button data-mo="bird_view">TOÀN CẢNH 360°</button>
+    <button data-mo="top_view">TOP VIEW</button>
+    <button data-mo="mat_bang">MẶT BẰNG</button>
+    <button data-mo="can_ho">CĂN HỘ</button>
+    <button data-mo="tien_ich">TIỆN ÍCH</button>
+    <button data-mo="vi_tri">VỊ TRÍ</button>
+    <button data-mo="thong_tin">THÔNG TIN</button>
+  </nav>
+  <button id="nutMenu" class="nut-menu" aria-label="Mở menu"><span></span><span></span><span></span></button>
+</header>
+
+<div class="cong-cu">
+  <button id="nutNoc" title="Mặt bằng căn hộ trên nóc toà" aria-label="Bật hoặc tắt mặt bằng căn hộ">
+    <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+  <button id="nutNhan" title="Ẩn/hiện nhãn" aria-label="Ẩn hoặc hiện nhãn">
+    <svg viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></button>
+  <button id="nutToan" title="Toàn màn hình" aria-label="Toàn màn hình">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="nutChia" title="Chia sẻ" aria-label="Chia sẻ">
+    <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 11 15.8 7M8.2 13l7.6 4"/></svg></button>
+</div>
+
+<div id="tenCanh" class="ten-canh"></div>
+<div id="chuThich" class="chu-thich"></div>
+
+<footer class="chan">
+  <button id="nutGallery" class="nut-gallery">GALLERY</button>
+  <div id="dai" class="dai"></div>
+</footer>
+
+<div id="goiY" class="goi-y">Kéo để xem · Cuộn hoặc chụm 2 ngón để phóng to</div>
+
+<!-- Bảng bên -->
+<aside id="bang" class="bang" aria-hidden="true">
+  <button class="dong" data-dong aria-label="Đóng">×</button>
+  <div id="bangNoi" class="bang-noi"></div>
+</aside>
+
+<!-- Lớp phủ: mặt bằng, bản đồ, ảnh -->
+<div id="phu" class="phu" aria-hidden="true">
+  <button class="dong" data-dong aria-label="Đóng">×</button>
+  <div id="phuNoi" class="phu-noi"></div>
+</div>
+
+<div id="thongBao" class="thong-bao"></div>
+<p class="mien-tru goc">Trang tham khảo · không phải trang chính thức của chủ đầu tư</p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="du-lieu.js?v=17"></script>
+<script type="module" src="xem360.js?v=17"></script>
+<script src="app.js?v=17"></script>
+</body>
+</html>
