@@ -121,10 +121,72 @@
 
   // Mặt bằng căn hộ đặt lên nóc toà (phóng theo ảnh, nằm dưới lớp nhãn)
   const MB = D.matBangNoc;
-  const noc = document.createElement("img");
-  noc.className = "noc"; noc.alt = ""; noc.draggable = false; noc.src = `anh/${MB.anh}.webp`;
-  Object.assign(noc.style, { left: MB.khung[0] * 100 + "%", top: MB.khung[1] * 100 + "%", width: MB.khung[2] * 100 + "%", height: MB.khung[3] * 100 + "%" });
-  lop.insertBefore(noc, diem);
+  const NOCS = [D.matBangNoc, D.matBangNoc3].filter(Boolean); // Lavish SM2 + Seren SM3
+  const nocCua = (ma) => NOCS.find((n) => n.can[ma]) || MB;
+  NOCS.forEach((N) => {
+    const noc = document.createElement("img");
+    noc.className = "noc"; noc.alt = ""; noc.draggable = false; noc.src = `anh/${N.anh}.webp`;
+    Object.assign(noc.style, { left: N.khung[0] * 100 + "%", top: N.khung[1] * 100 + "%", width: N.khung[2] * 100 + "%", height: N.khung[3] * 100 + "%" });
+    lop.insertBefore(noc, diem);
+    // Đường bao từng căn: khoanh vùng khi rê chuột vào số căn
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "noc-vung"); svg.setAttribute("viewBox", "0 0 1 1"); svg.setAttribute("preserveAspectRatio", "none");
+    Object.assign(svg.style, { left: noc.style.left, top: noc.style.top, width: noc.style.width, height: noc.style.height });
+    svg.innerHTML = Object.entries(N.vung || {}).map(([ma, p]) => `<polygon data-can="${ma}" points="${p.map((q) => q.join(",")).join(" ")}"/>`).join("");
+    lop.insertBefore(svg, diem);
+    noc.onload = () => (N.tiLe = noc.naturalWidth / noc.naturalHeight);
+  });
+  // Rê chuột vào số căn (Top view + Bird view): khoanh vùng căn, làm mờ căn khác, hiện thẻ layout
+  const coRe = matchMedia("(hover: hover)").matches;
+  const theCan = document.createElement("div");
+  theCan.id = "theCan";
+  document.body.appendChild(theCan);
+  function hinhCan(ma, N) {
+    if (N.toa === "SM2") return `<img src="${nho(anhLavish(ma))}" alt="">`;
+    const L = D.layoutSeren.find((l) => l.can.includes(ma));
+    if (L) return `<img src="${nho(L.anh)}" alt="">`;
+    const p = N.vung?.[ma];
+    if (!p) return "";
+    // Không có ảnh layout riêng: cắt đúng vùng căn trên mặt bằng tầng
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), le = 0.01;
+    const x0 = Math.max(0, Math.min(...xs) - le), y0 = Math.max(0, Math.min(...ys) - le);
+    const bw = Math.min(1, Math.max(...xs) + le) - x0, bh = Math.min(1, Math.max(...ys) + le) - y0;
+    const vt = (a, b) => (b >= 1 ? 0 : (a / (1 - b)) * 100);
+    const tl = (bw * (N.tiLe || 1)) / bh; // tỉ lệ rộng/cao của khung cắt
+    return `<div class="cat" style="background-image:url(anh/${N.anh}.webp);background-size:${100 / bw}% ${100 / bh}%;background-position:${vt(x0, bw)}% ${vt(y0, bh)}%;aspect-ratio:${tl.toFixed(3)};width:min(100%, ${Math.round(190 * tl)}px)"></div>`;
+  }
+  function reCan(ma, el) {
+    if (!ma || !coRe || !el) {
+      theCan.classList.remove("mo"); theCan.dataset.ma = "";
+      apLoc();
+      return;
+    }
+    $$(".noc-vung").forEach((v) => v.classList.add("co-sang"));
+    $$(".noc-vung polygon").forEach((v) => v.classList.toggle("sang", v.dataset.can === ma));
+    const N = nocCua(ma), [, , loai, tim, thong] = N.can[ma];
+    theCan.innerHTML = `${hinhCan(ma, N)}<div class="tt"><b>${ma}</b><span style="background:${N.mau[loai]}">${loai}</span></div>
+      <div class="dt">${so1(tim)} m² tim tường · ${so1(thong)} m² thông thuỷ</div><div class="goi">Bấm để xem chi tiết</div>`;
+    // Vùng căn trên màn hình: top view lấy từ đường bao, bird view lấy quanh số căn
+    const vu = document.body.classList.contains("o-360") ? null : $(`.noc-vung polygon[data-can="${ma}"]`);
+    const so = el.getBoundingClientRect();
+    const r = vu ? vu.getBoundingClientRect() : { left: so.left - 45, right: so.right + 45, top: so.top - 45, bottom: so.bottom + 45 };
+    const w = 230, h = theCan.offsetHeight, k = 14, day = innerHeight - 110;
+    const giua = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
+    let x, y;
+    if (innerWidth - r.right >= w + k + 8) x = r.right + k;
+    else if (r.left >= w + k + 8) x = r.left - k - w;
+    if (x !== undefined) y = giua((r.top + r.bottom) / 2 - h / 2, 70, day - h);
+    else {
+      x = giua((r.left + r.right) / 2 - w / 2, 8, innerWidth - w - 8);
+      y = r.top - 70 >= h + k ? r.top - k - h : giua(r.bottom + k, 70, day - h);
+    }
+    theCan.style.left = x + "px"; theCan.style.top = y + "px"; theCan.style.bottom = "";
+    theCan.classList.add("mo");
+    // ảnh layout tải xong thì đặt lại cho đúng chiều cao thẻ
+    theCan.dataset.ma = ma;
+    const im = theCan.querySelector("img");
+    if (im && !im.complete) im.onload = () => theCan.dataset.ma === ma && theCan.classList.contains("mo") && reCan(ma, el);
+  }
   let hienNoc = true;
   document.body.classList.add("co-noc");
 
@@ -137,7 +199,7 @@
   // Trôi chậm khi để yên (cảm giác như quay 360)
   let huong = 1;
   (function troi() {
-    if (canhHien && xem.ranhTu() > 3500 && !document.hidden && !$("#phu").classList.contains("mo")) {
+    if (canhHien && xem.ranhTu() > 3500 && !document.hidden && !$("#phu").classList.contains("mo") && !theCan.classList.contains("mo")) { // đang xem thẻ căn thì đứng yên
       const v = khung.getBoundingClientRect();
       const truoc = xem.t.x;
       xem.t.x -= 0.25 * huong;
@@ -162,7 +224,7 @@
       D.diemTopView.forEach((p) => {
         if (D.toa[p.k]) {
           const toa = D.toa[p.k];
-          them(p.x, p.y, `<span class="the">${toa.ten}<small>${toa.ma}</small></span><span class="que"></span><span class="cham"></span>`, "d-toa" + (p.k === MB.toa ? " toa-noc" : ""), () => moCanHo(p.k));
+          them(p.x, p.y, `<span class="the">${toa.ten}<small>${toa.ma}</small></span><span class="que"></span><span class="cham"></span>`, "d-toa" + (NOCS.some((n) => n.toa === p.k) ? " toa-noc" : ""), () => moCanHo(p.k));
         } else if (p.k === "NT") {
           them(p.x, p.y, "Trường mẫu giáo", "d-nho");
         } else if (D.tienIch[p.k]) {
@@ -171,14 +233,19 @@
             el.classList.toggle("sang");
           });
           el.dataset.so = p.k;
-          if (+p.k <= 8) el.classList.add("trong-nha"); // tiện ích trong toà: ẩn khi hiện mặt bằng căn
+          // tiện ích trong toà hoặc nằm đè lên mặt bằng nóc: ẩn khi hiện mặt bằng căn
+          const le = 0.01, deNoc = NOCS.some(({ khung: [x, y, w, h] }) => p.x > x - le && p.x < x + w + le && p.y > y - le && p.y < y + h + le);
+          if (+p.k <= 8 || deNoc) el.classList.add("trong-nha");
         }
       });
       // Số căn trên mặt bằng nóc
-      Object.entries(MB.can).forEach(([ma, [x, y, loai]]) => {
-        const el = them(x, y, `<b style="background:${MB.mau[loai]}"></b>${ma.slice(4)}<span class="meo">${ma} · ${loai}</span>`, "d-can", () => moCan(ma));
-        el.dataset.can = ma;
-      });
+      NOCS.forEach((N) => Object.entries(N.can).forEach(([ma, [x, y, loai]]) => {
+        const el = them(x, y, `<b style="background:${N.mau[loai]}"></b>${ma.slice(4)}<span class="meo">${ma} · ${loai}</span>`, "d-can" + (N.toa === "SM3" ? " gon" : ""), () => moCan(ma));
+        el.dataset.can = ma; el.dataset.loai = loai;
+        el.addEventListener("mouseenter", () => reCan(ma, el));
+        el.addEventListener("mouseleave", () => reCan(null));
+      }));
+      apLoc(); // giữ lọc loại căn khi đổi cảnh
     }
     (canh.nhan || []).forEach((n) => {
       if (n.kieu === "duong") them(n.x, n.y, n.t, "d-duong");
@@ -200,6 +267,7 @@
     bamToa: (ma) => moCanHo(ma),
     bamCan: (ma) => moCan(ma),
     bamMB: () => denMatBangNoc(),
+    reCan: (ma, el) => reCan(ma, el),
   }));
   function hienTen(canh) {
     const ten = $("#tenCanh");
@@ -232,8 +300,14 @@
     const ten = $("#tenCanh"); ten.style.opacity = 0;
     if (doi) lop.classList.add("doi");
     const moi = new Image();
-    moi.onload = () => {
+    // Ảnh lớn chưa có sẵn: hiện ảnh nhỏ làm mờ + vòng tải trong lúc chờ
+    // (ảnh nhỏ đã có sẵn ở dải ảnh dưới nên hiện ngay)
+    khung.style.setProperty("--nen-cho", `url(${nho(canh.anh)})`); khung.classList.add("cho");
+    const cho = setTimeout(() => document.body.classList.add("dang-tai"), 150);
+    moi.onload = () => moi.decode().catch(() => {}).then(() => {
+      clearTimeout(cho);
       setTimeout(() => {
+        khung.classList.remove("cho"); document.body.classList.remove("dang-tai");
         img.src = moi.src;
         xem.datAnh(moi.naturalWidth, moi.naturalHeight);
         let [cx, cy, z] = tieuDiem || TIEU_DIEM[canh.id] || [0.5, 0.5, 1];
@@ -246,7 +320,7 @@
         setTimeout(() => (ten.style.opacity = 0), 2600);
         xem.cham();
       }, doi ? 250 : 0);
-    };
+    });
     moi.src = anh(canh.anh);
   }
 
@@ -289,12 +363,35 @@
       <div class="phu-de">Toà ${toa.ma}</div><h2>${toa.ten}</h2><p>${toa.mo}</p>
       ${toa.so ? `<div class="so-lon">${toa.so.map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join("")}</div>` : ""}
       ${toa.loai ? `<h3>Cơ cấu căn hộ</h3><div class="the-nho">${toa.loai.map((x) => `<span>${x}</span>`).join("")}</div>` : ""}
-      ${toa.anh ? `<h3>Mặt bằng tầng điển hình 03–28</h3><img class="anh-bang" src="${anh(toa.anh)}" alt="Mặt bằng ${toa.ten}" data-phong="${toa.anh}">
-        <button class="nut-vien" data-mb="2">XEM MẶT BẰNG LỚN</button>` : `<p class="ghi">Mặt bằng căn hộ toà này đang cập nhật.</p>`}
+      ${toa.anh ? `<h3>Mặt bằng tầng điển hình ${toa.tang}</h3><img class="anh-bang" src="${anh(toa.anh)}" alt="Mặt bằng ${toa.ten}" data-phong="${toa.anh}">
+        <button class="nut-vien" data-mb="${D.matBang.findIndex((m) => m.anh === toa.anh)}">XEM MẶT BẰNG LỚN</button>` : `<p class="ghi">Mặt bằng căn hộ toà này đang cập nhật.</p>`}
+      ${LAY[ma] ? `<h3>Mặt bằng căn điển hình</h3><div class="luoi-can">${LAY[ma].ds.map((l) => `<button data-layout="${l.id}"><img src="${nho(l.anh)}" alt="" loading="lazy"><b>${l.ten.split(" · ")[0]}</b><span>${so1(l.tim)} m² · ${l.can.length} căn/sàn</span></button>`).join("")}</div>
+        <h3>12 căn mỗi sàn</h3><div class="the-nho">${Object.entries(LAY[ma].N.can).map(([m, c]) => `<span data-can-mo="${m}" style="cursor:pointer"><i class="cham-mau" style="background:${LAY[ma].N.mau[c[2]]}"></i>${m.slice(4)} · ${c[2]}</span>`).join("")}</div>
+        <button class="nut-vien" data-noc="1">XEM MẶT BẰNG TRÊN NÓC TOÀ</button>` : ""}
       ${SANH[ma] ? `<button class="nut-vien" data-canh="${SANH[ma]}">XEM SẢNH TOÀ 360°</button>` : ""}
       <button class="nut-vien" data-canh="bird_view">XEM TOÀ TRÊN BIRD VIEW 360°</button>`);
     $$("[data-canh]", bangNoi).forEach((b) => (b.onclick = () => { dongBang(); location.hash = veHash(b.dataset.canh); }));
     $$("[data-toa]", bangNoi).forEach((s) => (s.onclick = () => moCanHo(s.dataset.toa)));
+    $$("[data-layout]", bangNoi).forEach((b) => (b.onclick = () => moLayout(b.dataset.layout)));
+    $$("[data-can-mo]", bangNoi).forEach((s) => (s.onclick = () => moCan(s.dataset.canMo)));
+    $$("[data-noc]", bangNoi).forEach((b) => (b.onclick = () => { dongBang(); denNocTopView(); }));
+  }
+  function moLayout(id) {
+    const L = [...D.layoutSeren, ...layoutLavish].find((l) => l.id === id), lv = L.toa === "SM2";
+    moBang(`<div class="phu-de">Toà ${lv ? "Lavish" : "Seren"} · Mặt bằng căn điển hình</div><h2>${L.ten}</h2>
+      <div class="so-lon"><div><b>${so1(L.tim)} m²</b><span>Tim tường</span></div><div><b>${so1(L.thong)} m²</b><span>Thông thuỷ</span></div></div>
+      <img class="anh-bang nen-kem" src="${anh(L.anh)}" alt="${L.ten}" data-phong="${L.anh}">
+      ${bangPhong(L)}${lv ? `<p class="ghi">Ảnh là căn ${L.can[0]}. ${GHI_LAVISH}</p>` : ""}
+      <h3>Căn cùng mặt bằng</h3><div class="the-nho">${L.can.map((m) => `<span data-can-mo="${m}" style="cursor:pointer">${m}</span>`).join("")}</div>
+      <button class="nut-vien" data-toa-ve="${L.toa || "SM3"}">← TOÀ ${lv ? "LAVISH" : "SEREN"}</button>
+      <p class="ghi">Căn đối xứng dùng chung mặt bằng, hướng có thể ngược lại. Thông số theo tài liệu chủ đầu tư, có thể thay đổi.</p>`);
+    $$("[data-can-mo]", bangNoi).forEach((s) => (s.onclick = () => moCan(s.dataset.canMo)));
+    $$("[data-toa-ve]", bangNoi).forEach((b) => (b.onclick = () => moCanHo(b.dataset.toaVe)));
+  }
+  // Top view, bật mặt bằng nóc (dùng từ bảng toà Seren — Seren chưa dán lên ảnh 360)
+  function denNocTopView() {
+    if (canhHien?.id !== "top_view") { history.replaceState(null, "", "#top-view"); moCanh("top_view"); setTimeout(() => denMatBangNoc(), 700); }
+    else denMatBangNoc();
   }
   function moTienIch() {
     moBang(`<div class="phu-de">30+ tiện ích</div><h2>Sống cân bằng giữa mạch nguồn cảm hứng</h2>
@@ -321,7 +418,9 @@
       return;
     }
     datNoc(true);
-    const k = MB.khung, cx = k[0] + k[2] / 2, cy = k[1] + k[3] / 2;
+    const x0 = Math.min(...NOCS.map((n) => n.khung[0])), y0 = Math.min(...NOCS.map((n) => n.khung[1]));
+    const x1 = Math.max(...NOCS.map((n) => n.khung[0] + n.khung[2])), y1 = Math.max(...NOCS.map((n) => n.khung[1] + n.khung[3]));
+    const k = [x0, y0, x1 - x0, y1 - y0], cx = k[0] + k[2] / 2, cy = k[1] + k[3] / 2;
     const bay = () => {
       const v = khung.getBoundingClientRect();
       // vừa khít toà trong khung nhìn, chừa chỗ cho đầu/chân trang
@@ -336,22 +435,104 @@
     if (canhHien?.id !== "top_view") { history.replaceState(null, "", "#top-view"); moCanh("top_view"); setTimeout(bay, 650); }
     else bay();
   }
+  const so1 = (v) => v.toFixed(1).replace(".", ",");
+  // Toà Lavish: CĐT không có bản vẽ riêng từng căn → ảnh cắt từ mặt bằng tầng (cong-cu/greenera_lavish_can.py), đúng hướng từng căn
+  const anhLavish = (ma) => `can-lavish-${ma.slice(4)}`;
+  const layoutLavish = [];
+  Object.entries(D.matBangNoc.can).forEach(([m, [, , loai, tim, thong]]) => {
+    const l = layoutLavish.find((x) => x.loai === loai && x.tim === tim);
+    if (l) l.can.push(m);
+    else layoutLavish.push({ id: `lv${layoutLavish.length + 1}`, toa: "SM2", loai, tim, thong, ten: `Căn hộ ${loai} · ${so1(tim)} m²`, anh: anhLavish(m), can: [m] });
+  });
+  const LAY = { SM2: { ds: layoutLavish, N: D.matBangNoc }, SM3: { ds: D.layoutSeren, N: D.matBangNoc3 } };
+  const layoutCua = (ma) => (ma.startsWith("SM3") ? D.layoutSeren : layoutLavish).find((l) => l.can.includes(ma));
+  const GHI_LAVISH = "Mặt bằng căn cắt từ mặt bằng tầng điển hình của chủ đầu tư, đúng hướng căn. Chủ đầu tư chưa công bố diện tích từng phòng của toà Lavish.";
+  const bangPhong = (L) => L.phong ? `<h3>Diện tích từng phòng</h3><dl class="ds-phong">${L.phong.map(([a, b]) => `<div><dt>${a}</dt><dd>${so1(b)} m²</dd></div>`).join("")}</dl>` : "";
   function moCan(ma) {
-    const [, , loai, tim, thong, tho] = MB.can[ma];
+    reCan(null);
+    const N = nocCua(ma), toa = D.toa[N.toa];
+    const [, , loai, tim, thong, tho] = N.can[ma];
     $$(".d-can").forEach((x) => x.classList.toggle("sang", x.dataset.can === ma));
-    const cung = Object.entries(MB.can).filter(([, c]) => c[2] === loai).map(([m]) => m);
-    moBang(`<div class="phu-de">Toà Lavish · ${MB.tang}</div><h2>Căn ${ma}</h2>
-      <div class="the-nho" style="margin-top:14px"><span style="background:${MB.mau[loai]};color:#2f3222;border-color:transparent">${loai}</span>${tho ? "<span>Bàn giao thô</span>" : ""}</div>
-      <div class="so-lon"><div><b>${tim.toFixed(1).replace(".", ",")} m²</b><span>Tim tường</span></div><div><b>${thong.toFixed(1).replace(".", ",")} m²</b><span>Thông thuỷ</span></div></div>
-      <h3>Cùng loại ${loai}</h3><div class="the-nho">${cung.map((m) => `<span data-can-mo="${m}" style="cursor:pointer;${m === ma ? "border-color:var(--dong-sang);color:var(--dong-sang)" : ""}">${m}</span>`).join("")}</div>
+    const L = layoutCua(ma), lv = N.toa === "SM2";
+    const anhL = lv ? anhLavish(ma) : L?.anh;
+    const cung = L ? L.can : [ma];
+    moBang(`<div class="phu-de">Toà ${toa.ten.replace("Toà ", "").toLowerCase().replace(/^./, (c) => c.toUpperCase())} · ${N.tang}</div><h2>Căn ${ma}</h2>
+      <div class="the-nho" style="margin-top:14px"><span style="background:${N.mau[loai]};color:#2f3222;border-color:transparent">${loai}</span>${tho ? "<span>Bàn giao thô</span>" : ""}</div>
+      <div class="so-lon"><div><b>${so1(tim)} m²</b><span>Tim tường</span></div><div><b>${so1(thong)} m²</b><span>Thông thuỷ</span></div></div>
+      ${L ? `<h3>Mặt bằng căn ${lv ? ma : "điển hình"}</h3><img class="anh-bang nen-kem" src="${anh(anhL)}" alt="Mặt bằng căn ${ma}" data-phong="${anhL}">${bangPhong(L)}
+        ${lv ? `<p class="ghi">${GHI_LAVISH}</p>` : L.tim !== tim ? `<p class="ghi">Bảng phòng theo căn mẫu ${so1(L.tim)} m² cùng thiết kế.</p>` : ""}` : ""}
+      <h3>Căn cùng mặt bằng</h3><div class="the-nho">${cung.map((m) => `<span data-can-mo="${m}" style="cursor:pointer;${m === ma ? "border-color:var(--dong-sang);color:var(--dong-sang)" : ""}">${m}</span>`).join("")}</div>
       <h3>Mặt bằng tầng điển hình</h3>
-      <img class="anh-bang" src="${anh("mat-bang-lavish")}" alt="Mặt bằng Toà Lavish" data-phong="mat-bang-lavish">
-      <p class="ghi">Diện tích theo mặt bằng tham khảo của chủ đầu tư, có thể thay đổi.</p>`);
+      <img class="anh-bang" src="${anh(toa.anh)}" alt="Mặt bằng ${toa.ten}" data-phong="${toa.anh}">
+      <button class="nut-vang nut-bg-can" data-bao-gia="${ma}">NHẬN BÁO GIÁ CĂN ${ma}</button>
+      <p class="ghi">${L && !lv ? "Căn đối xứng dùng chung mặt bằng, hướng có thể ngược lại. " : ""}Diện tích theo mặt bằng tham khảo của chủ đầu tư, có thể thay đổi.</p>`);
     $$("[data-can-mo]", bangNoi).forEach((s) => (s.onclick = () => moCan(s.dataset.canMo)));
+    $$("[data-bao-gia]", bangNoi).forEach((b) => (b.onclick = () => moBaoGia(b.dataset.baoGia)));
+  }
+
+  // ---------- Nhận báo giá: form → Google Sheets ----------
+  const LOAI_BG = ["1PN", "2PN", "3PN", "4PN", "Chưa rõ"];
+  function moBaoGia(can = "") {
+    const N = can ? nocCua(can) : null;
+    const loai = N ? N.can[can][2].split(" ")[0] : "";
+    moBang(`<div class="phu-de">Greenera Southmark</div><h2>Nhận báo giá</h2>
+      <p>Để lại thông tin, chuyên viên sẽ gửi bảng giá, chính sách bán hàng và quỹ căn mới nhất.</p>
+      <form id="formBG" class="form-bg" novalidate>
+        <label>Họ và tên<input name="ten" autocomplete="name" maxlength="80" required></label>
+        <label>Số điện thoại<input name="sdt" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" required></label>
+        <fieldset><legend>Loại căn quan tâm</legend><div class="chon-bg">${LOAI_BG.map((l) => `<label><input type="radio" name="loai" value="${l}"${l === loai ? " checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset>
+        <label>Căn quan tâm<input name="can" value="${can}" maxlength="40" placeholder="Ví dụ SM3.05"></label>
+        <label>Lời nhắn<textarea name="nhan" rows="3" maxlength="500" placeholder="Thời gian tiện gọi, ngân sách…"></textarea></label>
+        <input name="web" class="bay" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="loi-bg" role="alert"></p>
+        <button class="nut-vang" type="submit">GỬI THÔNG TIN</button>
+        <p class="ghi">Thông tin chỉ dùng để tư vấn dự án này.</p>
+      </form>`);
+    const f = $("#formBG"), loi = $(".loi-bg", f);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(f));
+      if (d.web) return; // ô bẫy: máy spam điền vào
+      const sdt = d.sdt.replace(/[\s.\-()]/g, "").replace(/^\+?84/, "0");
+      if (d.ten.trim().length < 2) { loi.textContent = "Anh/chị vui lòng nhập họ tên."; f.ten.focus(); return; }
+      if (!/^0\d{9}$/.test(sdt)) { loi.textContent = "Số điện thoại chưa đúng (10 số, bắt đầu bằng 0)."; f.sdt.focus(); return; }
+      loi.textContent = "";
+      const nut = $("button[type=submit]", f);
+      nut.disabled = true; nut.textContent = "ĐANG GỬI…";
+      const goi = new URLSearchParams({ ten: d.ten.trim(), sdt, loai: d.loai || "", can: d.can.trim(), nhan: d.nhan.trim(), trang: location.href.split("#")[0] + (location.hash || ""), canh: canhHien?.ten || "" });
+      try {
+        if (!D.linkSheets) { nut.disabled = false; nut.textContent = "GỬI THÔNG TIN"; loi.textContent = "Bản xem thử: form sẽ gửi về Google Sheets khi tour được gắn lên web chính thức."; return; }
+        // Apps Script không trả CORS: gửi kiểu no-cors, gửi đi được là coi như xong
+        await fetch(D.linkSheets, { method: "POST", mode: "no-cors", body: goi });
+        bangNoi.innerHTML = `<div class="phu-de">Greenera Southmark</div><h2>Đã nhận thông tin</h2>
+          <p>Cảm ơn anh/chị ${d.ten.trim().split(" ").pop()}. Chuyên viên sẽ liên hệ trong thời gian sớm nhất.</p>
+          <button class="nut-vien" data-dong-bg>TIẾP TỤC THAM QUAN</button>`;
+        $("[data-dong-bg]", bangNoi).onclick = dongBang;
+      } catch {
+        nut.disabled = false; nut.textContent = "GỬI THÔNG TIN";
+        loi.textContent = "Chưa gửi được. Anh/chị vui lòng thử lại sau ít phút.";
+      }
+    };
+  }
+  $("#nutBaoGia").onclick = () => moBaoGia();
+  // Lọc theo loại căn: sáng mọi căn cùng loại ở cả 2 toà (Top view + Bird view)
+  let locLoai = null;
+  const dem = (l) => NOCS.reduce((n, N) => n + Object.values(N.can).filter((c) => c[2] === l).length, 0);
+  function apLoc() {
+    const ds = locLoai ? NOCS.flatMap((N) => Object.entries(N.can).filter(([, c]) => c[2] === locLoai).map(([m]) => m)) : [];
+    $$(".noc-vung").forEach((v) => v.classList.toggle("co-sang", !!locLoai));
+    $$(".noc-vung polygon").forEach((v) => v.classList.toggle("sang", ds.includes(v.dataset.can)));
+    $$(".d-can").forEach((v) => v.classList.toggle("mo-loc", !!locLoai && !ds.includes(v.dataset.can)));
+    $$("#chuThich [data-loai]").forEach((b) => b.classList.toggle("chon", b.dataset.loai === locLoai));
+    $("#chuThich").classList.toggle("dang-loc", !!locLoai);
+    window.Xem360?.loc?.(ds);
   }
   // chú thích màu loại căn
-  $("#chuThich").innerHTML = `<div class="ct-dau">Mặt bằng căn hộ điển hình<small>Toà Lavish · ${MB.tang}</small></div>
-    ${Object.entries(MB.mau).map(([l, m]) => `<span><i style="background:${m}"></i>${l}</span>`).join("")}`;
+  const MAU = Object.assign({}, ...NOCS.slice().reverse().map((n) => n.mau));
+  $("#chuThich").innerHTML = `<div class="ct-dau">Mặt bằng căn hộ điển hình<small>${NOCS.map((n) => `${D.toa[n.toa].ten.replace("Toà ", "")} ${n.tang.replace("Tầng ", "")}`).join(" · ")}</small></div>
+    ${["1PN", "2PN", "2PN Sân vườn", "3PN", "3PN Dual-key", "3PN Sân vườn", "4PN", "4PN Sân vườn"].filter((l) => MAU[l]).map((l) => `<button type="button" data-loai="${l}"><i style="background:${MAU[l]}"></i>${l}<b>${dem(l)}</b></button>`).join("")}
+    <small class="ct-goi">Bấm loại căn để lọc</small>`;
+  $$("#chuThich [data-loai]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); locLoai = locLoai === b.dataset.loai ? null : b.dataset.loai; apLoc(); }));
   $("#nutNoc").onclick = () => { datNoc(!hienNoc); if (hienNoc) denMatBangNoc(); };
 
   function chiTienIch(so) {
@@ -462,7 +643,9 @@
     const p = e.target.closest("[data-phong]");
     if (p) {
       const ten = p.dataset.phong;
-      const ds = D.matBang.some((m) => m.anh === ten) ? D.matBang : [{ anh: ten, ten: p.alt || "Ảnh" }];
+      const LS = D.layoutSeren.map((l) => ({ anh: l.anh, ten: l.ten }));
+      const LV = Object.entries(D.matBangNoc.can).map(([m, c]) => ({ anh: anhLavish(m), ten: `Căn ${m} · ${c[2]} · ${so1(c[3])} m²` }));
+      const ds = [D.matBang, LS, LV].find((d) => d.some((m) => m.anh === ten)) || [{ anh: ten, ten: p.alt || "Ảnh" }];
       moAnhLon(ds, Math.max(0, ds.findIndex((m) => m.anh === ten)));
     }
     const mb = e.target.closest("[data-mb]");
@@ -490,6 +673,8 @@
   };
   function bao(chu) { const t = $("#thongBao"); t.textContent = chu; t.classList.add("hien"); setTimeout(() => t.classList.remove("hien"), 2200); }
 
+  // Tải sẵn ảnh Top view trong lúc khách xem màn chào / Bird view
+  setTimeout(() => { const t = new Image(); t.src = anh("top-view"); }, 1500);
   // Màn chào
   $("#batDau").onclick = () => {
     $("#chao").classList.add("an");
